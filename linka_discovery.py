@@ -42,24 +42,24 @@ def category(url: str, resource_type: str = "") -> str:
     path = p.path.lower()
     host = p.netloc.lower()
     if resource_type == "document" or path.endswith((".html", ".htm")):
-        return "صفحه HTML"
+        return "HTML page"
     if resource_type == "script" or path.endswith(".js"):
         return "JavaScript"
     if resource_type == "stylesheet" or path.endswith(".css"):
-        return "استایل"
+        return "Stylesheet"
     if any(x in path for x in ("tile", "tiles", "/{z}/", "/{x}/", "/{y}/")) or re.search(r"/\d+/\d+/\d+\.(png|jpg|webp|pbf)$", path):
-        return "کاشی نقشه"
+        return "Map tile"
     if resource_type == "image" or path.endswith((".png", ".jpg", ".jpeg", ".webp", ".svg", ".gif")):
-        return "تصویر"
+        return "Image"
     if any(x in path for x in ("geojson", "geoserver", "wms", "wmts", "vector", "feature")) or path.endswith((".pbf", ".mvt")):
-        return "داده/سرویس جغرافیایی"
+        return "Geospatial data/service"
     if any(pat.search(url) for pat in API_PATTERNS) or "api" in host:
-        return "API یا سرویس"
+        return "API/service"
     if resource_type in ("fetch", "xhr"):
-        return "درخواست Fetch/XHR"
+        return "Fetch/XHR request"
     if resource_type in ("font",) or path.endswith((".woff", ".woff2", ".ttf", ".otf")):
-        return "فونت"
-    return "منبع دیگر"
+        return "Font"
+    return "Other resource"
 
 def same_host(url: str, root_host: str) -> bool:
     try:
@@ -80,7 +80,7 @@ def scan(args):
     start_url = args.url
     parsed = urlparse(start_url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
-        raise ValueError("URL باید با http:// یا https:// شروع شود.")
+        raise ValueError("URL must start with http:// or https://.")
     root_host = parsed.hostname
     out_dir = Path(args.output)
     scripts_dir = out_dir / "discovered_scripts"
@@ -236,7 +236,7 @@ def write_html(data, destination: Path):
         return html.escape(str(value if value is not None else ""), quote=True)
     def table(rows, columns):
         if not rows:
-            return '<p class="empty">موردی پیدا نشد.</p>'
+            return '<p class="empty">No results found.</p>'
         head = "".join(f"<th>{esc(label)}</th>" for _, label in columns)
         body = []
         for row in rows:
@@ -244,33 +244,33 @@ def write_html(data, destination: Path):
             body.append(f"<tr>{cells}</tr>")
         return f"<div class='table-wrap'><table><thead><tr>{head}</tr></thead><tbody>{''.join(body)}</tbody></table></div>"
     summary = data["summary"]
-    cards = [("صفحات", summary["pages"]), ("فایل‌های JS", summary["scripts"]), ("Endpointها", summary["unique_endpoints"]), ("درخواست شبکه", summary["network_requests"]), ("خطاها", summary["errors"])]
+    cards = [("Pages", summary["pages"]), ("JavaScript files", summary["scripts"]), ("Unique endpoints", summary["unique_endpoints"]), ("Network requests", summary["network_requests"]), ("Errors", summary["errors"])]
     cards_html = "".join(f"<div class='metric'><b>{esc(v)}</b><span>{esc(k)}</span></div>" for k, v in cards)
     category_rows = [{"category": k, "count": v} for k, v in summary["network_categories"].items()]
     html_doc = f"""<!doctype html>
-<html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Linka API Discovery Report</title>
 <style>
 :root{{--bg:#101820;--panel:#192630;--line:#30434f;--text:#eaf0f2;--muted:#a9bac2;--accent:#e49a55}}
-*{{box-sizing:border-box}}body{{margin:0;background:var(--bg);color:var(--text);font:14px/1.8 Tahoma,Arial,sans-serif}}
+*{{box-sizing:border-box}}body{{margin:0;background:var(--bg);color:var(--text);font:14px/1.8 Arial,Helvetica,sans-serif}}
 main{{max-width:1400px;margin:auto;padding:28px}}header{{padding:24px;background:linear-gradient(120deg,#1d3440,#192630);border:1px solid var(--line);border-radius:16px}}
 h1{{margin:0 0 8px;font-size:26px}}h2{{margin:28px 0 12px;font-size:19px}}p,.muted{{color:var(--muted)}}code{{direction:ltr;unicode-bidi:plaintext;overflow-wrap:anywhere;color:#f4bd83}}
 .metrics{{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:18px 0}}
 .metric{{background:var(--panel);border:1px solid var(--line);padding:16px;border-radius:12px}}.metric b{{display:block;font-size:25px;color:var(--accent)}}.metric span{{color:var(--muted)}}
 section{{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin:14px 0}}
-.table-wrap{{overflow:auto}}table{{border-collapse:collapse;width:100%;min-width:650px}}th,td{{text-align:right;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top;max-width:650px;overflow-wrap:anywhere}}th{{color:var(--accent);position:sticky;top:0;background:var(--panel)}}
-input{{width:100%;padding:12px;border-radius:9px;border:1px solid var(--line);background:#0d151b;color:var(--text);margin:12px 0}}.empty{{color:var(--muted)}}footer{{margin-top:24px;color:var(--muted);font-size:12px}}
+.table-wrap{{overflow:auto}}table{{border-collapse:collapse;width:100%;min-width:650px}}th,td{{text-align:left;direction:ltr;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top;max-width:650px;overflow-wrap:anywhere}}th{{color:var(--accent);position:sticky;top:0;background:var(--panel)}}
+input{{direction:ltr;text-align:left;width:100%;padding:12px;border-radius:9px;border:1px solid var(--line);background:#0d151b;color:var(--text);margin:12px 0}}.empty{{color:var(--muted)}}footer{{margin-top:24px;color:var(--muted);font-size:12px}}
 </style></head><body><main>
-<header><h1>Linka API Discovery</h1><div>گزارش تحلیل منابع عمومی و درخواست‌های شبکه نقشه</div><p>هدف: <code>{esc(data["target"])}</code></p><p>زمان اجرا: {esc(data["duration_seconds"])} ثانیه | مرورگر: {esc(data["scope"]["browser_capture"])}</p></header>
+<header><h1>Linka API Discovery</h1><div>Public resource and map network analysis report</div><p>Target: <code>{esc(data["target"])}</code></p><p>Duration: {esc(data["duration_seconds"])} seconds | Browser: {esc(data["scope"]["browser_capture"])}</p></header>
 <div class="metrics">{cards_html}</div>
-<input id="filter" placeholder="جست‌وجو در جدول‌های گزارش..." oninput="document.querySelectorAll('tbody tr').forEach(r=>r.style.display=r.innerText.toLowerCase().includes(this.value.toLowerCase())?'':'none')">
-<section><h2>دسته‌بندی درخواست‌های شبکه</h2>{table(category_rows,[("category","نوع منبع"),("count","تعداد")])}</section>
-<section><h2>درخواست‌های شبکه ثبت‌شده در مرورگر</h2>{table(data["network_requests"],[("category","دسته"),("method","Method"),("status","HTTP"),("resource_type","نوع"),("url","URL")])}</section>
-<section><h2>Endpointها و مسیرهای کشف‌شده</h2>{table(data["endpoints"],[("category","دسته"),("source","منبع کشف"),("url","URL")])}</section>
-<section><h2>فایل‌های JavaScript</h2>{table(data["scripts"],[("url","آدرس"),("bytes","حجم بایت"),("saved_as","فایل ذخیره‌شده")])}</section>
-<section><h2>صفحات بررسی‌شده</h2>{table(data["pages"],[("status","HTTP"),("title","عنوان"),("url","آدرس")])}</section>
-<section><h2>خطاها و موارد بررسی‌نشده</h2>{table(data["errors"],[("url","آدرس"),("error","شرح")])}</section>
-<footer>این گزارش صرفاً منابع عمومی مشاهده‌شده را فهرست می‌کند. وجود یک URL به معنی API رسمی، پایدار یا مجاز برای استفاده نیست. پیش از اشتراک‌گذاری گزارش، URLها و مختصات احتمالی را بررسی کنید.</footer>
+<input id="filter" placeholder="Search report tables..." oninput="document.querySelectorAll('tbody tr').forEach(r=>r.style.display=r.innerText.toLowerCase().includes(this.value.toLowerCase())?'':'none')">
+<section><h2>Network request categories</h2>{table(category_rows,[("category","Resource type"),("count","Count")])}</section>
+<section><h2>Browser-captured network requests</h2>{table(data["network_requests"],[("category","Category"),("method","Method"),("status","HTTP"),("resource_type","نوع"),("url","URL")])}</section>
+<section><h2>Discovered endpoints and paths</h2>{table(data["endpoints"],[("category","Category"),("source","Discovery source"),("url","URL")])}</section>
+<section><h2>JavaScript files</h2>{table(data["scripts"],[("url","URL"),("bytes","Bytes"),("saved_as","Saved file")])}</section>
+<section><h2>Scanned pages</h2>{table(data["pages"],[("status","HTTP"),("title","Title"),("url","URL")])}</section>
+<section><h2>Errors and skipped items</h2>{table(data["errors"],[("url","URL"),("error","Details")])}</section>
+<footer>This report lists publicly observable resources only. A discovered URL is not necessarily an official, stable, or authorized API. Review URLs and possible coordinates before sharing this report.</footer>
 </main></body></html>"""
     destination.write_text(html_doc, encoding="utf-8")
 
@@ -280,7 +280,7 @@ def normalize_url(value: str) -> str:
     if not value:
         return DEFAULT_URL
     if "://" in value and not re.match(r"^https?://", value, re.I):
-        raise ValueError("فقط لینک‌های http و https پشتیبانی می‌شوند.")
+        raise ValueError("Only http and https URLs are supported.")
     if not re.match(r"^https?://", value, re.I):
         value = "https://" + value
     parsed = urlparse(value)
@@ -289,7 +289,7 @@ def normalize_url(value: str) -> str:
         or not parsed.hostname
         or any(char.isspace() for char in parsed.netloc)
     ):
-        raise ValueError("لینک معتبر نیست. نمونه: https://example.com/map")
+        raise ValueError("Invalid URL. Example: https://example.com/map")
     return value
 
 
@@ -301,50 +301,50 @@ def print_report_console(report, output_dir, console):
     summary = report["summary"]
     console.print()
     console.print(Panel.fit(
-        f"[bold white]اسکن تمام شد[/bold white]\n"
-        f"[cyan]نشانی:[/cyan] {report['target']}\n"
-        f"[cyan]مدت اجرا:[/cyan] {report['duration_seconds']} ثانیه",
-        title="[bold bright_cyan]نتیجه Linka API Discovery[/bold bright_cyan]",
+        f"[bold white]Scan complete[/bold white]\n"
+        f"[cyan]URL:[/cyan] {report['target']}\n"
+        f"[cyan]Duration:[/cyan] {report['duration_seconds']} ثانیه",
+        title="[bold bright_cyan]Linka API Discovery Results[/bold bright_cyan]",
         border_style="bright_cyan",
     ))
 
     metrics = Table(box=box.ROUNDED, show_header=True, header_style="bold bright_cyan")
-    metrics.add_column("شاخص", style="white")
-    metrics.add_column("تعداد", justify="right", style="bold green")
+    metrics.add_column("Metric", style="white")
+    metrics.add_column("Count", justify="right", style="bold green")
     for label, key in [
-        ("صفحات بررسی‌شده", "pages"),
-        ("فایل‌های JavaScript", "scripts"),
-        ("Endpointهای یکتا", "unique_endpoints"),
-        ("درخواست‌های شبکه", "network_requests"),
-        ("خطاها", "errors"),
+        ("Scanned pages", "pages"),
+        ("JavaScript files", "scripts"),
+        ("Unique endpoints", "unique_endpoints"),
+        ("Network requests", "network_requests"),
+        ("Errors", "errors"),
     ]:
         metrics.add_row(label, str(summary[key]))
     console.print(metrics)
 
-    categories = Table(title="دسته‌بندی درخواست‌های شبکه", box=box.SIMPLE_HEAVY)
-    categories.add_column("دسته")
-    categories.add_column("تعداد", justify="right")
+    categories = Table(title="Network request categories", box=box.SIMPLE_HEAVY)
+    categories.add_column("Category")
+    categories.add_column("Count", justify="right")
     for name, count in sorted(summary["network_categories"].items(), key=lambda item: (-item[1], item[0])):
         categories.add_row(name, str(count))
     if not summary["network_categories"]:
-        categories.add_row("درخواست شبکه‌ای ثبت نشد (حالت مرورگر خاموش یا بارگذاری ناموفق بود)", "0")
+        categories.add_row("No network requests captured (browser disabled or page load failed)", "0")
     console.print(categories)
 
-    endpoint_table = Table(title="Endpointهای کشف‌شده (حداکثر 20 مورد اول)", box=box.SIMPLE)
+    endpoint_table = Table(title="Discovered endpoints (first 20)", box=box.SIMPLE)
     endpoint_table.add_column("#", style="dim", justify="right")
-    endpoint_table.add_column("دسته", style="yellow")
-    endpoint_table.add_column("منبع")
-    endpoint_table.add_column("نشانی", overflow="fold", max_width=88)
+    endpoint_table.add_column("Category", style="yellow")
+    endpoint_table.add_column("Source")
+    endpoint_table.add_column("URL", overflow="fold", max_width=88)
     for index, item in enumerate(report["endpoints"][:20], 1):
         endpoint_table.add_row(str(index), item["category"], item["source"], item["url"])
     if not report["endpoints"]:
-        endpoint_table.add_row("-", "-", "-", "Endpointی پیدا نشد.")
+        endpoint_table.add_row("-", "-", "-", "No endpoints found.")
     console.print(endpoint_table)
 
     if report["errors"]:
-        errors_table = Table(title="چند خطای ثبت‌شده", box=box.SIMPLE)
-        errors_table.add_column("نشانی", overflow="fold", max_width=65)
-        errors_table.add_column("شرح", overflow="fold", max_width=70)
+        errors_table = Table(title="Recorded errors", box=box.SIMPLE)
+        errors_table.add_column("URL", overflow="fold", max_width=65)
+        errors_table.add_column("Details", overflow="fold", max_width=70)
         for item in report["errors"][:5]:
             errors_table.add_row(item.get("url", ""), item.get("error", ""))
         console.print(errors_table)
@@ -352,8 +352,8 @@ def print_report_console(report, output_dir, console):
     console.print(Panel(
         f"[bold green]HTML:[/bold green] {Path(output_dir) / 'report.html'}\n"
         f"[bold green]JSON:[/bold green] {Path(output_dir) / 'report.json'}\n"
-        f"[dim]فایل‌های JavaScript در پوشه discovered_scripts ذخیره شده‌اند.[/dim]",
-        title="فایل‌های خروجی",
+        f"[dim]JavaScript files در پوشه discovered_scripts ذخیره شده‌اند.[/dim]",
+        title="Output files",
         border_style="green",
     ))
 
@@ -364,7 +364,7 @@ def interactive_mode(args):
         from rich.panel import Panel
         from rich.prompt import Confirm, IntPrompt, Prompt
     except ImportError:
-        print("کتابخانه رابط CMD نصب نیست. این دستور را اجرا کن:")
+        print("The CMD interface dependency is missing. Run this command:")
         print("py -m pip install -r requirements.txt")
         raise SystemExit(1)
 
@@ -375,15 +375,15 @@ def interactive_mode(args):
     console.clear()
     console.print(Panel.fit(
         "[bold bright_cyan]LINKA API DISCOVERY[/bold bright_cyan]\n"
-        "[white]ابزار تعاملی بررسی منابع عمومی و درخواست‌های شبکه نقشه[/white]\n\n"
-        "[green]لینک را Paste کن و Enter بزن.[/green]\n"
-        "[dim]برای خروج در هر مرحله، q را وارد کن. با Enter خالی، لینک پیش‌فرض Linka استفاده می‌شود.[/dim]",
+        "[white]ابزار تعاملی بررسی منابع عمومی و Network requests نقشه[/white]\n\n"
+        "[green]Paste a URL and press Enter.[/green]\n"
+        "[dim]Enter q at any prompt to quit. Press Enter on an empty URL to use the default Linka URL.[/dim]",
         border_style="bright_cyan",
     ))
 
     while True:
-        console.rule("[bold cyan]اسکن جدید[/bold cyan]")
-        raw_url = Prompt.ask("لینک صفحه", default="")
+        console.rule("[bold cyan]New scan[/bold cyan]")
+        raw_url = Prompt.ask("Page URL", default="")
         if raw_url.strip().lower() in {"q", "quit", "exit"}:
             break
         try:
@@ -392,9 +392,9 @@ def interactive_mode(args):
             console.print(f"[bold red]{exc}[/bold red]")
             continue
 
-        max_pages = IntPrompt.ask("حداکثر تعداد صفحات هم‌دامنه", default=args.max_pages)
+        max_pages = IntPrompt.ask("حداکثر Count صفحات هم‌دامنه", default=args.max_pages)
         max_pages = max(1, min(30, max_pages))
-        use_browser = Confirm.ask("ثبت درخواست‌های شبکه با Chromium؟", default=not args.no_browser)
+        use_browser = Confirm.ask("ثبت Network requests با Chromium؟", default=not args.no_browser)
 
         host = urlparse(target_url).hostname or "website"
         slug = re.sub(r"[^a-zA-Z0-9_-]+", "_", host)[:45] or "website"
@@ -409,27 +409,27 @@ def interactive_mode(args):
         )
 
         try:
-            with console.status("[bold cyan]در حال بررسی صفحه، فایل‌های JavaScript و درخواست‌های شبکه...[/bold cyan]", spinner="dots"):
+            with console.status("[bold cyan]در حال بررسی صفحه، JavaScript files و Network requests...[/bold cyan]", spinner="dots"):
                 report = scan(run_args)
             print_report_console(report, output_dir, console)
             action = Prompt.ask(
-                "O = بازکردن گزارش HTML | Enter = لینک بعدی | Q = خروج",
+                "O = Open HTML report | Enter = Scan another URL | Q = Quit",
                 default="",
             ).strip().lower()
             if action == "o":
                 report_path = (output_dir / "report.html").resolve()
                 webbrowser.open(report_path.as_uri())
-                console.print("[green]گزارش در مرورگر باز شد.[/green]")
+                console.print("[green]Report opened in your browser.[/green]")
             elif action in {"q", "quit", "exit"}:
                 break
         except KeyboardInterrupt:
-            console.print("\n[yellow]اسکن جاری متوقف شد.[/yellow]")
+            console.print("\n[yellow]Current scan stopped.[/yellow]")
             break
         except Exception as exc:
-            console.print(f"[bold red]خطا هنگام اسکن: {exc}[/bold red]")
-            console.print("[dim]جزئیات بیشتر را می‌توانی در run.log بررسی کنی، اگر فایل ایجاد شده باشد.[/dim]")
+            console.print(f"[bold red]Scan error: {exc}[/bold red]")
+            console.print("[dim]See run.log for details, if it was created.[/dim]")
 
-    console.print("\n[bold bright_cyan]پایان کار. موفق باشی![/bold bright_cyan]")
+    console.print("\n[bold bright_cyan]Finished. Goodbye![/bold bright_cyan]")
 
 
 def main():
@@ -455,11 +455,11 @@ def main():
             from rich.console import Console
             print_report_console(result, Path(args.output), Console())
         except ImportError:
-            print("\nگزارش آماده شد:")
+            print("\nReport generated:")
             print(f"  HTML: {Path(args.output) / 'report.html'}")
             print(f"  JSON: {Path(args.output) / 'report.json'}")
         if result["errors"]:
-            print(f"توجه: {len(result['errors'])} مورد خطا/عدم دسترسی در گزارش ثبت شده است.")
+            print(f"Note: {len(result['errors'])} error(s) or inaccessible item(s) were recorded in the report.")
     except KeyboardInterrupt:
         print("\nمتوقف شد.")
         raise SystemExit(130)
