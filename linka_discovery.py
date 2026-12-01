@@ -265,7 +265,7 @@ input{{direction:ltr;text-align:left;width:100%;padding:12px;border-radius:9px;b
 <div class="metrics">{cards_html}</div>
 <input id="filter" placeholder="Search report tables..." oninput="document.querySelectorAll('tbody tr').forEach(r=>r.style.display=r.innerText.toLowerCase().includes(this.value.toLowerCase())?'':'none')">
 <section><h2>Network request categories</h2>{table(category_rows,[("category","Resource type"),("count","Count")])}</section>
-<section><h2>Browser-captured network requests</h2>{table(data["network_requests"],[("category","Category"),("method","Method"),("status","HTTP"),("resource_type","نوع"),("url","URL")])}</section>
+<section><h2>Browser-captured network requests</h2>{table(data["network_requests"],[("category","Category"),("method","Method"),("status","HTTP"),("resource_type","Type"),("url","URL")])}</section>
 <section><h2>Discovered endpoints and paths</h2>{table(data["endpoints"],[("category","Category"),("source","Discovery source"),("url","URL")])}</section>
 <section><h2>JavaScript files</h2>{table(data["scripts"],[("url","URL"),("bytes","Bytes"),("saved_as","Saved file")])}</section>
 <section><h2>Scanned pages</h2>{table(data["pages"],[("status","HTTP"),("title","Title"),("url","URL")])}</section>
@@ -303,7 +303,7 @@ def print_report_console(report, output_dir, console):
     console.print(Panel.fit(
         f"[bold white]Scan complete[/bold white]\n"
         f"[cyan]URL:[/cyan] {report['target']}\n"
-        f"[cyan]Duration:[/cyan] {report['duration_seconds']} ثانیه",
+        f"[cyan]Duration:[/cyan] {report['duration_seconds']} sec",
         title="[bold bright_cyan]Linka API Discovery Results[/bold bright_cyan]",
         border_style="bright_cyan",
     ))
@@ -352,7 +352,7 @@ def print_report_console(report, output_dir, console):
     console.print(Panel(
         f"[bold green]HTML:[/bold green] {Path(output_dir) / 'report.html'}\n"
         f"[bold green]JSON:[/bold green] {Path(output_dir) / 'report.json'}\n"
-        f"[dim]JavaScript files در پوشه discovered_scripts ذخیره شده‌اند.[/dim]",
+        f"[dim]JavaScript files are saved in discovered_scripts.[/dim]",
         title="Output files",
         border_style="green",
     ))
@@ -375,7 +375,7 @@ def interactive_mode(args):
     console.clear()
     console.print(Panel.fit(
         "[bold bright_cyan]LINKA API DISCOVERY[/bold bright_cyan]\n"
-        "[white]ابزار تعاملی بررسی منابع عمومی و Network requests نقشه[/white]\n\n"
+        "[white]Interactive public resource and map network discovery[/white]\n\n"
         "[green]Paste a URL and press Enter.[/green]\n"
         "[dim]Enter q at any prompt to quit. Press Enter on an empty URL to use the default Linka URL.[/dim]",
         border_style="bright_cyan",
@@ -392,9 +392,9 @@ def interactive_mode(args):
             console.print(f"[bold red]{exc}[/bold red]")
             continue
 
-        max_pages = IntPrompt.ask("حداکثر Count صفحات هم‌دامنه", default=args.max_pages)
+        max_pages = IntPrompt.ask("Max same-host pages", default=args.max_pages)
         max_pages = max(1, min(30, max_pages))
-        use_browser = Confirm.ask("ثبت Network requests با Chromium؟", default=not args.no_browser)
+        use_browser = Confirm.ask("Capture network requests with Chromium?", default=not args.no_browser)
 
         host = urlparse(target_url).hostname or "website"
         slug = re.sub(r"[^a-zA-Z0-9_-]+", "_", host)[:45] or "website"
@@ -409,7 +409,7 @@ def interactive_mode(args):
         )
 
         try:
-            with console.status("[bold cyan]در حال بررسی صفحه، JavaScript files و Network requests...[/bold cyan]", spinner="dots"):
+            with console.status("[bold cyan]Scanning page, JavaScript files, and network requests...[/bold cyan]", spinner="dots"):
                 report = scan(run_args)
             print_report_console(report, output_dir, console)
             action = Prompt.ask(
@@ -461,10 +461,10 @@ def main():
         if result["errors"]:
             print(f"Note: {len(result['errors'])} error(s) or inaccessible item(s) were recorded in the report.")
     except KeyboardInterrupt:
-        print("\nمتوقف شد.")
+        print("\nStopped.")
         raise SystemExit(130)
     except Exception as exc:
-        print(f"خطا: {exc}")
+        print(f"Error: {exc}")
         raise SystemExit(1)
 
 
