@@ -89,7 +89,8 @@ def scan(args):
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s | %(levelname)s | %(message)s",
-        handlers=[logging.FileHandler(out_dir / "run.log", encoding="utf-8"), logging.StreamHandler(sys.stdout)],
+        handlers=[logging.FileHandler(out_dir / "run.log", encoding="utf-8")],
+        force=True,
     )
     log = logging.getLogger("linka-discovery")
     session = requests.Session()
@@ -273,24 +274,184 @@ input{{width:100%;padding:12px;border-radius:9px;border:1px solid var(--line);ba
 </main></body></html>"""
     destination.write_text(html_doc, encoding="utf-8")
 
+def normalize_url(value: str) -> str:
+    """Accept pasted URLs; add https:// when the user omits the scheme."""
+    value = value.strip().strip('"').strip("'")
+    if not value:
+        return DEFAULT_URL
+    if not re.match(r"^https?://", value, re.I):
+        value = "https://" + value
+    parsed = urlparse(value)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError("لینک معتبر نیست. نمونه: https://example.com/map")
+    return value
+
+
+def print_report_console(report, output_dir, console):
+    from rich.panel import Panel
+    from rich.table import Table
+    from rich import box
+
+    summary = report["summary"]
+    console.print()
+    console.print(Panel.fit(
+        f"[bold white]اسکن تمام شد[/bold white]\n"
+        f"[cyan]نشانی:[/cyan] {report['target']}\n"
+        f"[cyan]مدت اجرا:[/cyan] {report['duration_seconds']} ثانیه",
+        title="[bold bright_cyan]نتیجه Linka API Discovery[/bold bright_cyan]",
+        border_style="bright_cyan",
+    ))
+
+    metrics = Table(box=box.ROUNDED, show_header=True, header_style="bold bright_cyan")
+    metrics.add_column("شاخص", style="white")
+    metrics.add_column("تعداد", justify="right", style="bold green")
+    for label, key in [
+        ("صفحات بررسی‌شده", "pages"),
+        ("فایل‌های JavaScript", "scripts"),
+        ("Endpointهای یکتا", "unique_endpoints"),
+        ("درخواست‌های شبکه", "network_requests"),
+        ("خطاها", "errors"),
+    ]:
+        metrics.add_row(label, str(summary[key]))
+    console.print(metrics)
+
+    categories = Table(title="دسته‌بندی درخواست‌های شبکه", box=box.SIMPLE_HEAVY)
+    categories.add_column("دسته")
+    categories.add_column("تعداد", justify="right")
+    for name, count in sorted(summary["network_categories"].items(), key=lambda item: (-item[1], item[0])):
+        categories.add_row(name, str(count))
+    if not summary["network_categories"]:
+        categories.add_row("درخواست شبکه‌ای ثبت نشد (حالت مرورگر خاموش یا بارگذاری ناموفق بود)", "0")
+    console.print(categories)
+
+    endpoint_table = Table(title="Endpointهای کشف‌شده (حداکثر 20 مورد اول)", box=box.SIMPLE)
+    endpoint_table.add_column("#", style="dim", justify="right")
+    endpoint_table.add_column("دسته", style="yellow")
+    endpoint_table.add_column("منبع")
+    endpoint_table.add_column("نشانی", overflow="fold", max_width=88)
+    for index, item in enumerate(report["endpoints"][:20], 1):
+        endpoint_table.add_row(str(index), item["category"], item["source"], item["url"])
+    if not report["endpoints"]:
+        endpoint_table.add_row("-", "-", "-", "Endpointی پیدا نشد.")
+    console.print(endpoint_table)
+
+    if report["errors"]:
+        errors_table = Table(title="چند خطای ثبت‌شده", box=box.SIMPLE)
+        errors_table.add_column("نشانی", overflow="fold", max_width=65)
+        errors_table.add_column("شرح", overflow="fold", max_width=70)
+        for item in report["errors"][:5]:
+            errors_table.add_row(item.get("url", ""), item.get("error", ""))
+        console.print(errors_table)
+
+    console.print(Panel(
+        f"[bold green]HTML:[/bold green] {Path(output_dir) / 'report.html'}\n"
+        f"[bold green]JSON:[/bold green] {Path(output_dir) / 'report.json'}\n"
+        f"[dim]فایل‌های JavaScript در پوشه discovered_scripts ذخیره شده‌اند.[/dim]",
+        title="فایل‌های خروجی",
+        border_style="green",
+    ))
+
+
+def interactive_mode(args):
+    try:
+        from rich.console import Console
+        from rich.panel import Panel
+        from rich.prompt import Confirm, IntPrompt, Prompt
+    except ImportError:
+        print("کتابخانه رابط CMD نصب نیست. این دستور را اجرا کن:")
+        print("py -m pip install -r requirements.txt")
+        raise SystemExit(1)
+
+    import webbrowser
+    from datetime import datetime
+
+    console = Console()
+    console.clear()
+    console.print(Panel.fit(
+        "[bold bright_cyan]LINKA API DISCOVERY[/bold bright_cyan]\n"
+        "[white]ابزار تعاملی بررسی منابع عمومی و درخواست‌های شبکه نقشه[/white]\n\n"
+        "[green]لینک را Paste کن و Enter بزن.[/green]\n"
+        "[dim]برای خروج در هر مرحله، q را وارد کن. با Enter خالی، لینک پیش‌فرض Linka استفاده می‌شود.[/dim]",
+        border_style="bright_cyan",
+    ))
+
+    while True:
+        console.rule("[bold cyan]اسکن جدید[/bold cyan]")
+        raw_url = Prompt.ask("لینک صفحه")
+        if raw_url.strip().lower() in {"q", "quit", "exit"}:
+            break
+        try:
+            target_url = normalize_url(raw_url)
+        except ValueError as exc:
+            console.print(f"[bold red]{exc}[/bold red]")
+            continue
+
+        max_pages = IntPrompt.ask("حداکثر تعداد صفحات هم‌دامنه", default=args.max_pages)
+        max_pages = max(1, min(30, max_pages))
+        use_browser = Confirm.ask("ثبت درخواست‌های شبکه با Chromium؟", default=not args.no_browser)
+
+        host = urlparse(target_url).hostname or "website"
+        slug = re.sub(r"[^a-zA-Z0-9_-]+", "_", host)[:45] or "website"
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        output_dir = Path(args.output) / f"{slug}_{stamp}"
+        run_args = argparse.Namespace(
+            url=target_url,
+            max_pages=max_pages,
+            timeout=args.timeout,
+            no_browser=not use_browser,
+            output=str(output_dir),
+        )
+
+        try:
+            with console.status("[bold cyan]در حال بررسی صفحه، فایل‌های JavaScript و درخواست‌های شبکه...[/bold cyan]", spinner="dots"):
+                report = scan(run_args)
+            print_report_console(report, output_dir, console)
+            action = Prompt.ask(
+                "O = بازکردن گزارش HTML | Enter = لینک بعدی | Q = خروج",
+                default="",
+            ).strip().lower()
+            if action == "o":
+                report_path = (output_dir / "report.html").resolve()
+                webbrowser.open(report_path.as_uri())
+                console.print("[green]گزارش در مرورگر باز شد.[/green]")
+            elif action in {"q", "quit", "exit"}:
+                break
+        except KeyboardInterrupt:
+            console.print("\n[yellow]اسکن جاری متوقف شد.[/yellow]")
+            break
+        except Exception as exc:
+            console.print(f"[bold red]خطا هنگام اسکن: {exc}[/bold red]")
+            console.print("[dim]جزئیات بیشتر را می‌توانی در run.log بررسی کنی، اگر فایل ایجاد شده باشد.[/dim]")
+
+    console.print("\n[bold bright_cyan]پایان کار. موفق باشی![/bold bright_cyan]")
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Discover public Linka map resources and browser network requests.")
+    parser = argparse.ArgumentParser(description="Discover public map resources and browser network requests.")
     parser.add_argument("--url", default=DEFAULT_URL, help="Starting public page URL")
     parser.add_argument("--max-pages", type=int, default=8, help="Maximum same-host HTML pages to visit")
     parser.add_argument("--timeout", type=int, default=20, help="HTTP/browser timeout in seconds")
     parser.add_argument("--no-browser", action="store_true", help="Skip Playwright network capture")
     parser.add_argument("--output", default="output", help="Output directory")
+    parser.add_argument("--interactive", action="store_true", help="Start interactive CMD interface")
     args = parser.parse_args()
     if args.max_pages < 1 or args.max_pages > 30:
         parser.error("--max-pages must be between 1 and 30")
     if args.timeout < 5 or args.timeout > 120:
         parser.error("--timeout must be between 5 and 120")
+    if args.interactive:
+        interactive_mode(args)
+        return
     try:
+        args.url = normalize_url(args.url)
         result = scan(args)
-        print("\nگزارش آماده شد:")
-        print(f"  HTML: {Path(args.output) / 'report.html'}")
-        print(f"  JSON: {Path(args.output) / 'report.json'}")
-        print("می‌توانی report.html را با مرورگر باز کنی.")
+        try:
+            from rich.console import Console
+            print_report_console(result, Path(args.output), Console())
+        except ImportError:
+            print("\nگزارش آماده شد:")
+            print(f"  HTML: {Path(args.output) / 'report.html'}")
+            print(f"  JSON: {Path(args.output) / 'report.json'}")
         if result["errors"]:
             print(f"توجه: {len(result['errors'])} مورد خطا/عدم دسترسی در گزارش ثبت شده است.")
     except KeyboardInterrupt:
@@ -299,6 +460,7 @@ def main():
     except Exception as exc:
         print(f"خطا: {exc}")
         raise SystemExit(1)
+
 
 if __name__ == "__main__":
     main()
