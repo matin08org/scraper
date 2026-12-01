@@ -279,10 +279,16 @@ def normalize_url(value: str) -> str:
     value = value.strip().strip('"').strip("'")
     if not value:
         return DEFAULT_URL
+    if "://" in value and not re.match(r"^https?://", value, re.I):
+        raise ValueError("فقط لینک‌های http و https پشتیبانی می‌شوند.")
     if not re.match(r"^https?://", value, re.I):
         value = "https://" + value
     parsed = urlparse(value)
-    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+    if (
+        parsed.scheme.lower() not in ("http", "https")
+        or not parsed.hostname
+        or any(char.isspace() for char in parsed.netloc)
+    ):
         raise ValueError("لینک معتبر نیست. نمونه: https://example.com/map")
     return value
 
@@ -377,7 +383,7 @@ def interactive_mode(args):
 
     while True:
         console.rule("[bold cyan]اسکن جدید[/bold cyan]")
-        raw_url = Prompt.ask("لینک صفحه")
+        raw_url = Prompt.ask("لینک صفحه", default="")
         if raw_url.strip().lower() in {"q", "quit", "exit"}:
             break
         try:
