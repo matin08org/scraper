@@ -75,6 +75,37 @@ def add_unique(items: list, seen: set, item: dict, key: str) -> None:
         seen.add(value)
         items.append(item)
 
+
+def find_system_chrome() -> str | None:
+    """Find an installed Google Chrome executable on Windows."""
+    import os
+    import shutil
+
+    candidates = [
+        shutil.which("chrome"),
+        os.path.join(os.environ.get("PROGRAMFILES", r"C:\\Program Files"), "Google", "Chrome", "Application", "chrome.exe"),
+        os.path.join(os.environ.get("PROGRAMFILES(X86)", r"C:\\Program Files (x86)"), "Google", "Chrome", "Application", "chrome.exe"),
+        os.path.join(os.environ.get("LOCALAPPDATA", ""), "Google", "Chrome", "Application", "chrome.exe"),
+    ]
+    for candidate in candidates:
+        if candidate and Path(candidate).is_file():
+            return str(Path(candidate))
+    return None
+
+
+def launch_capture_browser(playwright):
+    """Prefer Playwright's browser; fall back to locally installed Chrome."""
+    bundled = Path(playwright.chromium.executable_path)
+    if bundled.is_file():
+        return playwright.chromium.launch(headless=True), "Playwright Chromium"
+    chrome = find_system_chrome()
+    if chrome:
+        return playwright.chromium.launch(headless=True, executable_path=chrome), "Google Chrome"
+    raise RuntimeError(
+        "No browser executable found. Install Google Chrome or run "
+        "'py -m playwright install chromium' from a supported network."
+    )
+
 def scan(args):
     started = time.time()
     start_url = args.url
@@ -173,7 +204,8 @@ def scan(args):
             from playwright.sync_api import sync_playwright
             browser_status = "started"
             with sync_playwright() as p:
-                browser = p.chromium.launch(headless=True)
+                browser, browser_name = launch_capture_browser(p)
+                log.info("Using browser: %s", browser_name)
                 page = browser.new_page(viewport={"width": 1440, "height": 900})
                 def on_request(req):
                     clean = safe_url(req.url)
@@ -193,7 +225,7 @@ def scan(args):
                                 pass
                             break
                 page.on("response", on_response)
-                log.info("Launching Chromium for network capture...")
+                log.info("Launching %s for network capture...", browser_name)
                 page.goto(start_url, wait_until="domcontentloaded", timeout=args.timeout * 1000)
                 page.wait_for_timeout(7000)
                 try:
