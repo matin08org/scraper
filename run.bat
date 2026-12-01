@@ -17,11 +17,12 @@ if errorlevel 1 (
   exit /b 1
 )
 
-echo [1/3] Installing Python packages...
+echo [1/2] Installing required packages...
 py -m pip --version >nul 2>nul
 if errorlevel 1 py -m ensurepip --upgrade
 py -m pip install -r requirements.txt
 if errorlevel 1 (
+  echo.
   echo [ERROR] Dependency installation failed.
   echo Check your Python installation and internet connection.
   pause
@@ -29,24 +30,22 @@ if errorlevel 1 (
 )
 
 echo.
-echo [2/3] Checking Chromium...
+echo [2/2] Checking Chromium for network capture...
 py -m playwright install chromium
 if errorlevel 1 (
-  echo [WARNING] Chromium installation failed. Continuing without browser.
-  py linka_discovery.py --no-browser
+  echo [WARNING] Chromium could not be installed.
+  echo The tool will still run, but browser network capture will be disabled.
+  set "BROWSER_MODE=--no-browser"
 ) else (
-  echo.
-  echo [3/3] Scanning public page and capturing map network requests...
-  py linka_discovery.py
+  set "BROWSER_MODE="
 )
 
 echo.
-if exist "output\report.html" (
-  echo Done. Opening HTML report...
-  start "" "%CD%\output\report.html"
-) else (
-  echo Scan finished, but report.html was not created.
-)
+echo Starting interactive CMD interface...
 echo.
+py linka_discovery.py --interactive %BROWSER_MODE%
+
+echo.
+echo Linka API Discovery closed.
 pause
 endlocal
