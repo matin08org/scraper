@@ -47,10 +47,10 @@ def category(url: str, resource_type: str = "") -> str:
         return "JavaScript"
     if resource_type == "stylesheet" or path.endswith(".css"):
         return "استایل"
-    if resource_type == "image" or path.endswith((".png", ".jpg", ".jpeg", ".webp", ".svg", ".gif")):
-        return "تصویر"
     if any(x in path for x in ("tile", "tiles", "/{z}/", "/{x}/", "/{y}/")) or re.search(r"/\d+/\d+/\d+\.(png|jpg|webp|pbf)$", path):
         return "کاشی نقشه"
+    if resource_type == "image" or path.endswith((".png", ".jpg", ".jpeg", ".webp", ".svg", ".gif")):
+        return "تصویر"
     if any(x in path for x in ("geojson", "geoserver", "wms", "wmts", "vector", "feature")) or path.endswith((".pbf", ".mvt")):
         return "داده/سرویس جغرافیایی"
     if any(pat.search(url) for pat in API_PATTERNS) or "api" in host:
