@@ -5,49 +5,43 @@ setlocal
 cd /d "%~dp0"
 title Linka API Discovery
 
-echo ============================================
-echo          Linka API Discovery
-echo ============================================
-echo.
+set "SETUP_LOG=%TEMP%\linka_setup.log"
+set "BROWSER_MODE="
 
-where py >nul 2>nul
-if errorlevel 1 (
-  echo [ERROR] Python launcher "py" was not found.
-  echo Install Python 3.10+ from https://www.python.org/downloads/
-  echo During setup, enable the Python Launcher.
-  pause
-  exit /b 1
-)
-
-echo [1/2] Installing required packages...
+echo [1/2] Checking Python packages...
 py -m pip --version >nul 2>nul
-if errorlevel 1 py -m ensurepip --upgrade
-py -m pip install -r requirements.txt
 if errorlevel 1 (
-  echo.
-  echo [ERROR] Dependency installation failed.
-  echo Check your Python installation and internet connection.
-  pause
-  exit /b 1
+  py -m ensurepip --upgrade > "%SETUP_LOG%" 2>&1
+  if errorlevel 1 goto :pip_error
+)
+py -m pip install -r requirements.txt > "%SETUP_LOG%" 2>&1
+if errorlevel 1 goto :pip_error
+
+echo [2/2] Checking Chromium...
+py -c "from pathlib import Path; from playwright.sync_api import sync_playwright; p=sync_playwright().start(); ok=Path(p.chromium.executable_path).exists(); p.stop(); raise SystemExit(0 if ok else 1)" >nul 2>nul
+if errorlevel 1 (
+  echo Chromium is not installed. Attempting setup...
+  py -m playwright install chromium > "%SETUP_LOG%" 2>&1
+  if errorlevel 1 (
+    echo [WARNING] Chromium installation failed. Browser capture will be disabled.
+    echo Setup details: %SETUP_LOG%
+    set "BROWSER_MODE=--no-browser"
+  )
 )
 
-echo.
-echo [2/2] Checking Chromium for network capture...
-py -m playwright install chromium
-if errorlevel 1 (
-  echo [WARNING] Chromium could not be installed.
-  echo The tool will still run, but browser network capture will be disabled.
-  set "BROWSER_MODE=--no-browser"
-) else (
-  set "BROWSER_MODE="
-)
-
-echo.
-echo Starting interactive CMD interface...
-echo.
+cls
 py linka_discovery.py --interactive %BROWSER_MODE%
 
 echo.
 echo Linka API Discovery closed.
 pause
 endlocal
+exit /b 0
+
+:pip_error
+echo.
+echo [ERROR] Dependency installation failed.
+echo Check the setup log: %SETUP_LOG%
+pause
+endlocal
+exit /b 1
