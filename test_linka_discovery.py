@@ -1,5 +1,5 @@
 import unittest
-from linka_discovery import category, safe_url, same_host
+from linka_discovery import category, normalize_url, safe_url, same_host
 
 class DiscoveryHelpersTest(unittest.TestCase):
     def test_secret_query_values_are_redacted(self):
@@ -21,6 +21,16 @@ class DiscoveryHelpersTest(unittest.TestCase):
     def test_same_host_allows_subdomains(self):
         self.assertTrue(same_host("https://cdn.example.com/a.js", "example.com"))
         self.assertFalse(same_host("https://notexample.com/a.js", "example.com"))
+
+    def test_url_without_scheme_gets_https(self):
+        self.assertEqual(normalize_url("example.com/map"), "https://example.com/map")
+
+    def test_empty_url_uses_default(self):
+        self.assertEqual(normalize_url(""), "https://linka.ir/map?coordinates")
+
+    def test_invalid_url_is_rejected(self):
+        with self.assertRaises(ValueError):
+            normalize_url("not a url")
 
 if __name__ == "__main__":
     unittest.main()
