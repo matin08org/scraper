@@ -381,7 +381,11 @@ def interactive_mode(args):
         border_style="bright_cyan",
     ))
 
+    first_scan = True
     while True:
+        if not first_scan:
+            console.clear()
+        first_scan = False
         console.rule("[bold cyan]New scan[/bold cyan]")
         raw_url = Prompt.ask("Page URL", default="")
         if raw_url.strip().lower() in {"q", "quit", "exit"}:
